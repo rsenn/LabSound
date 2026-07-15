@@ -141,11 +141,22 @@ float AudioParamTimeline::valueForContextTime(
     if (!context)
         return defaultValue;
 
-    std::unique_lock<std::mutex> lock(m_eventsMutex, std::try_to_lock);
-    if (!lock.owns_lock() || !m_events.size() || context->currentTime() < m_events[0].time())
     {
-        hasValue = false;
-        return defaultValue;
+        // Scoped so this lock is released before calling valuesForTimeRange()
+        // below, which acquires the same (file-scope, non-recursive)
+        // m_eventsMutex itself via try_to_lock. Holding this lock across that
+        // call meant the inner try_to_lock always failed on the same thread,
+        // so valuesForTimeRangeImpl() always took its "no lock" fallback and
+        // this function silently returned defaultValue instead of the
+        // scheduled timeline value -- i.e. AudioParam automation reaching
+        // this path (BiquadFilterNode's frequency/Q/gain/detune, in
+        // particular) never actually took effect.
+        std::unique_lock<std::mutex> lock(m_eventsMutex, std::try_to_lock);
+        if (!lock.owns_lock() || !m_events.size() || context->currentTime() < m_events[0].time())
+        {
+            hasValue = false;
+            return defaultValue;
+        }
     }
 
     // Ask for just a single value.

@@ -11,6 +11,8 @@
 
 #include "LabSound/core/Macros.h"
 
+#include <algorithm>
+
 namespace lab
 {
 
@@ -114,20 +116,16 @@ void DynamicsCompressor::process(ContextRenderLock & r, const AudioBus * sourceB
         return;
     }
 
+    // The destination is the bus the graph supplied for in-place output, and its width can differ from the source's
+    // (a mono source into the two-channel hardware bus, or a source that turns stereo after this quantum's output
+    // was sized). Process the destination's channels, repeating the last source channel to upmix, instead of
+    // indexing source channels that do not exist.
     if (numberOfDestChannels != m_numberOfChannels)
-    {
-        setNumberOfChannels(numberOfSourceChannels);
-        numberOfDestChannels = numberOfSourceChannels;
-        for (int i = 0; i < numberOfDestChannels; ++i)
-        {
-            m_sourceChannels[i] = sourceBus->channel(i)->data();
-            m_destinationChannels[i] = destinationBus->channel(i)->mutableData();
-        }
-    }
+        setNumberOfChannels(numberOfDestChannels);
 
     for (int i = 0; i < numberOfDestChannels; ++i)
     {
-        m_sourceChannels[i] = sourceBus->channel(i)->data();
+        m_sourceChannels[i] = sourceBus->channel(std::min(i, numberOfSourceChannels - 1))->data();
         m_destinationChannels[i] = destinationBus->channel(i)->mutableData();
     }
 

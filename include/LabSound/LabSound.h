@@ -19,6 +19,7 @@
 #include "LabSound/core/AudioScheduledSourceNode.h"
 #include "LabSound/core/AudioSetting.h"
 #include "LabSound/core/BiquadFilterNode.h"
+#include "LabSound/core/IIRFilterNode.h"
 #include "LabSound/core/ChannelMergerNode.h"
 #include "LabSound/core/ChannelSplitterNode.h"
 #include "LabSound/core/ConvolverNode.h"

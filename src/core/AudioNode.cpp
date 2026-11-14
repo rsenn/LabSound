@@ -16,7 +16,8 @@
 
 using namespace std;
 
-#define LOG_PLAYBACK_STATE_TRANSITION(node_name, old_state, new_state) printf("Scheduler: %s ⮕ %s (%s)\n", (schedulingStateName(old_state)), (schedulingStateName(new_state)), (node_name))
+#define LOG_PLAYBACK_STATE_TRANSITION(node_name, old_state, new_state) \
+    LOG_DEBUG("Scheduler: %s ⮕ %s (%s)\n", (schedulingStateName(old_state)), (schedulingStateName(new_state)), (node_name))
 
 namespace lab
 {

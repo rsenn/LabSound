@@ -331,6 +331,26 @@ void AudioContext::handlePreRenderTasks(ContextRenderLock & r)
             {
                 case ConnectionOperationKind::Connect:
                 {
+                    // a disconnect of this node is still ramping out: keep the
+                    // connect behind it so it is not wiped when it finishes
+                    bool behind_disconnect = false;
+                    for (auto & pc : requeued_connections)
+                    {
+                        if (pc.type != ConnectionOperationKind::FinishDisconnect)
+                            continue;
+                        if ((pc.source && pc.source == node_connection.source) ||
+                            (pc.destination && pc.destination == node_connection.destination))
+                        {
+                            behind_disconnect = true;
+                            break;
+                        }
+                    }
+                    if (behind_disconnect)
+                    {
+                        requeued_connections.push_back(node_connection);
+                        break;
+                    }
+
                     AudioNodeInput::connect(gLock,
                                             node_connection.destination->input(node_connection.destIndex),
                                             node_connection.source->output(node_connection.srcIndex));

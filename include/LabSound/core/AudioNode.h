@@ -121,6 +121,9 @@ public :
 
     SchedulingState schedulingState() const { return _self->_scheduler.playbackState(); }
 
+    // completes a stop in progress for a node the graph will not pull again
+    void settleStopping(AudioContext * context);
+
     //--------------------------------------------------
     // required interface
     //

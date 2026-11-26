@@ -233,7 +233,8 @@ void AudioNodeScheduler::start(double when)
         return;
     }
 
-    _startWhen = _epoch + static_cast<uint64_t>(when * _sampleRate);
+    // absolute context time, as in Web Audio; _epoch is not a base
+    _startWhen = static_cast<uint64_t>(when * _sampleRate);
     _playbackState = SchedulingState::SCHEDULED;
 }
 
@@ -263,7 +264,19 @@ void AudioNodeScheduler::stop(double when)
         when = 0;
 
     // let the scheduler know when to activate the STOPPING state
-    _stopWhen = _epoch + static_cast<uint64_t>(when * _sampleRate);
+    _stopWhen = static_cast<uint64_t>(when * _sampleRate);
+}
+
+void AudioNode::settleStopping(AudioContext * context)
+{
+    auto & s = _self->_scheduler;
+    if (s._playbackState != SchedulingState::STOPPING)
+        return;
+
+    s._stopWhen = std::numeric_limits<uint64_t>::max();
+    s._playbackState = SchedulingState::UNSCHEDULED;
+    if (s._onEnded)
+        context->enqueueEvent(s._onEnded);
 }
 
 void AudioNodeScheduler::reset()

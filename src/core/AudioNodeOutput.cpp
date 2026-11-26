@@ -56,6 +56,10 @@ void AudioNodeOutput::setNumberOfChannels(ContextRenderLock & r, int numberOfCha
     if (m_numberOfChannels == numberOfChannels) return;
     m_desiredNumberOfChannels = numberOfChannels;
     m_internalBus.reset(new AudioBus(numberOfChannels, AudioNode::ProcessingSizeInFrames));
+
+    // an in-place bus chosen by pull() for the old channel count no longer fits
+    if (m_inPlaceBus && m_inPlaceBus->numberOfChannels() != numberOfChannels)
+        m_inPlaceBus = nullptr;
 }
 
 void AudioNodeOutput::updateInternalBus()
@@ -219,6 +223,12 @@ void AudioNodeOutput::disconnectAll(ContextGraphLock & g, std::shared_ptr<AudioN
 {
     self->disconnectAllInputs(g, self);
     self->disconnectAllParams(g, self);
+
+    // a source cut while stopping is never pulled again, so it would stay
+    // STOPPING (and never fire onEnded): finish the stop here
+    if (auto n = self->sourceNode())
+        if (n->isScheduledNode())
+            n->settleStopping(g.context());
 }
 
 }  // namespace lab

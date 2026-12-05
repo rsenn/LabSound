@@ -64,11 +64,12 @@ struct AudioDeviceInfo
 };
 
 
-// low bit of current_sample_frame indexes time point 0 or 1
-// (so that time and epoch are written atomically, after the alternative epoch has been filled in)
+// epoch_index selects which of the two epoch time points is the current one
+// (the other one is filled in first); current_sample_frame is the exact frame count
 struct SamplingInfo
 {
     uint64_t current_sample_frame{0};
+    uint32_t epoch_index{0};
     double current_time{0.0};
     float sampling_rate{0.0};
     std::chrono::high_resolution_clock::time_point epoch[2];

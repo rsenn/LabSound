@@ -224,6 +224,18 @@ float AudioParamTimeline::valuesForTimeRangeImpl(
 
     float value = defaultValue;
 
+    // value of the automation at time t, taken from event k (and the ones before it, for a SetTarget)
+    auto valueAt = [&](auto & self, int k, double t) -> double
+    {
+        ParamEvent & e = m_events[k];
+        if (e.type() == ParamEvent::SetValueCurve)
+            return e.curve().empty() ? defaultValue : e.curve().back();
+        if (e.type() != ParamEvent::SetTarget)
+            return e.value();
+        double v0 = k > 0 ? self(self, k - 1, e.time()) : defaultValue;
+        return e.timeConstant() > 0 ? e.value() + (v0 - e.value()) * std::exp(-(t - e.time()) / e.timeConstant()) : e.value();
+    };
+
     // Go through each event and render the value buffer where the times overlap,
     // stopping when we've rendered all the requested values.
     // FIXME: could try to optimize by avoiding having to iterate starting from the very first event
@@ -318,6 +330,21 @@ float AudioParamTimeline::valuesForTimeRangeImpl(
                     // Exponential approach to target value with given time constant.
                     float target = event.value();
                     float timeConstant = event.timeConstant();
+
+                    if (i > 0)
+                    {
+                        // v(t) = target + (v0 - target) * exp(-(t - time1) / timeConstant), v0 taken from
+                        // the events before this one, so a block that never saw them gives the same values
+                        double v0 = valueAt(valueAt, i - 1, time1);
+                        for (; writeIndex < fillToFrame; ++writeIndex)
+                        {
+                            double t = std::max(startTime + writeIndex / sampleRate, time1);
+                            value = timeConstant > 0 ? static_cast<float>(target + (v0 - target) * std::exp(-(t - time1) / timeConstant)) : target;
+                            values[writeIndex] = value;
+                        }
+                        break;
+                    }
+
                     float discreteTimeConstant = static_cast<float>(AudioUtilities::discreteTimeConstantForSampleRate(timeConstant, controlRate));
 
                     for (; writeIndex < fillToFrame; ++writeIndex)

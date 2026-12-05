@@ -83,7 +83,7 @@ namespace lab {
     
     AudioNodeDescriptor * SampledAudioNode::desc()
     {
-        static AudioNodeDescriptor d = {s_saParams, s_saSettings, 2};
+        static AudioNodeDescriptor d = {s_saParams, s_saSettings, 1};
         return &d;
     }
 

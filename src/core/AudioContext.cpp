@@ -716,7 +716,7 @@ double AudioContext::predictedCurrentTime() const
     uint64_t t = info.current_sample_frame;
     double val = t / info.sampling_rate;
     auto t2 = std::chrono::high_resolution_clock::now();
-    int index = t & 1;
+    int index = info.epoch_index;
 
     if (!info.epoch[index].time_since_epoch().count())
         return val;

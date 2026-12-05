@@ -103,9 +103,6 @@ const char * schedulingStateName(SchedulingState s)
 }
 
 
-const int start_envelope = 64;
-const int end_envelope = 64;
-
 AudioNodeScheduler::AudioNodeScheduler(float sampleRate)
     : _epoch(0)
     , _startWhen(std::numeric_limits<uint64_t>::max())
@@ -118,9 +115,10 @@ bool AudioNodeScheduler::update(ContextRenderLock & r, int epoch_length, const c
 {
     assert(node_name != nullptr);
     uint64_t proposed_epoch = r.context()->currentSampleFrame();
-    if (_epoch >= proposed_epoch)
+    if (_epochSeen && _epoch >= proposed_epoch)
         return false;
 
+    _epochSeen = true;
     _epoch = proposed_epoch;
     _renderOffset = 0;
     _renderLength = epoch_length;
@@ -559,66 +557,6 @@ void AudioNode::processIfNecessary(ContextRenderLock & r, int bufferSize)
     // do the signal processing
 
     process(r, bufferSize);
-
-    // clean pops resulting from starting or stopping
-
-    #define OOS(x) (float(x) / float(steps))
-    if (start_zero_count > 0 || _self->_scheduler._playbackState == SchedulingState::FADE_IN)
-    {
-        int steps = start_envelope;
-        int damp_start = start_zero_count;
-        int damp_end = start_zero_count + steps;
-        if (damp_end > bufferSize)
-        {
-            damp_end = bufferSize;
-            steps = bufferSize - start_zero_count;
-        }
-
-        // damp out the first samples
-        if (damp_end > 0)
-            for (auto & out : _self->m_outputs)
-                for (int i = 0; i < out->bus(r)->numberOfChannels(); ++i)
-                {
-                    float* data = out->bus(r)->channel(i)->mutableData();
-                    for (int j = damp_start; j < damp_end; ++j)
-                        data[j] *= OOS(j - damp_start);
-                }
-    }
-
-    if (final_zero_count > 0 || _self->_scheduler._playbackState == SchedulingState::STOPPING)
-    {
-        int steps = end_envelope;
-        int damp_end, damp_start;
-        if (!final_zero_count)
-        {
-            damp_end = bufferSize - final_zero_count;
-            damp_start = damp_end - steps;
-        }
-        else
-        {
-            damp_end = bufferSize - final_zero_count;
-            damp_start = damp_end - steps;
-        }
-
-        if (damp_start < 0)
-        {
-            damp_start = 0;
-            steps = damp_end;
-        }
-
-        // damp out the last samples
-        if (steps > 0)
-        {
-            //printf("out: %d %d\n", damp_start, damp_end);
-            for (auto& out : _self->m_outputs)
-                for (int i = 0; i < out->numberOfChannels(); ++i)
-                {
-                    float* data = out->bus(r)->channel(i)->mutableData();
-                    for (int j = damp_start; j < damp_end; ++j)
-                        data[j] *= OOS(damp_end - j);
-                }
-        }
-    }
 
     unsilenceOutputs(r);
     selfScope.finalize(); // ensure profile is not prematurely destructed

@@ -318,10 +318,10 @@ void AudioDevice_RtAudio::render(
     }
 
     // Update sampling info
-    const int32_t index = 1 - (samplingInfo.current_sample_frame & 1);
-    const uint64_t t = samplingInfo.current_sample_frame & ~1;
+    const int32_t index = 1 - samplingInfo.epoch_index;
+    samplingInfo.epoch_index = index;
     samplingInfo.sampling_rate = authoritativeDeviceSampleRateAtRuntime;
-    samplingInfo.current_sample_frame = t + numberOfFrames + index;
+    samplingInfo.current_sample_frame += numberOfFrames;
     samplingInfo.current_time = samplingInfo.current_sample_frame / static_cast<double>(samplingInfo.sampling_rate);
     samplingInfo.epoch[index] = std::chrono::high_resolution_clock::now();
 
